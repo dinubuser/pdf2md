@@ -6,7 +6,7 @@ Macht aus PDFs Markdown-Dateien. Läuft komplett auf deinem Rechner: keine KI-Di
 
 ```bash
 brew install uv tesseract      # tesseract nur für eingescannte PDFs
-git clone https://github.com/DEIN-NAME/pdf2md.git
+git clone https://github.com/dinubuser/pdf2md.git
 cd pdf2md
 ./install.sh
 ```
