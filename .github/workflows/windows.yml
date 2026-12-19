@@ -3,7 +3,7 @@ name: Windows-Programm bauen
 on:
   workflow_dispatch:
   push:
-    branches: ["gui"]
+    branches: ["gui", "v2"]
     tags: ["v*"]
 
 permissions:
