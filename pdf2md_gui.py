@@ -4,9 +4,11 @@
 # requires-python = ">=3.11,<3.15"   # für 3.15 fehlt noch onnxruntime
 # dependencies = ["pymupdf4llm>=2.2,<3", "pywebview>=5"]
 # ///
-"""Fenster für pdf2md (Glas-Oberfläche mit pywebview): links PDFs wählen, rechts den Ablageort. Start: uv run pdf2md_gui.py"""
+"""Fenster für pdf2md (Glas-Oberfläche mit pywebview): links Dateien wählen, rechts den Ablageort. Start: uv run pdf2md_gui.py"""
 import json, os, shutil, string, subprocess, sys, threading, time
 from pathlib import Path
+
+from formate import ENDUNGEN, unterstuetzt
 
 
 # ---------------------------------------------------------------- Logik (ohne Fenster testbar)
@@ -42,7 +44,7 @@ def liste(ordner: Path):
         try:
             if p.is_dir():
                 ordner_.append(p)
-            elif p.suffix.lower() == ".pdf" and p.is_file():
+            elif unterstuetzt(p) and p.is_file():
                 pdfs.append(p)
         except OSError:
             pass
@@ -54,7 +56,7 @@ def pdfs_unter(ordner: Path):
     gefunden = []
     for pfad, unter, dateien in os.walk(ordner):
         unter[:] = sorted(u for u in unter if not u.startswith((".", "$")))
-        gefunden += [Path(pfad) / d for d in sorted(dateien) if d.lower().endswith(".pdf") and not d.startswith(".")]
+        gefunden += [Path(pfad) / d for d in sorted(dateien) if unterstuetzt(Path(d))]
     return gefunden
 
 
@@ -87,7 +89,7 @@ def laufe(pdfs, force, zielordner, melde, zusammen=None):
     if zusammen and teile:
         try:
             ziel = pdf2md.schreibe_zusammen(teile, zielordner or pdfs[0].parent, zusammen, force)
-            melde("ok", f"{len(teile)} PDFs  →  {ziel}")
+            melde("ok", f"{len(teile)} Dateien  →  {ziel}")
         except Exception as e:
             ok, fehler = 0, fehler + len(teile)
             melde("fehler", f"Zusammenführen: {e}")
@@ -191,9 +193,9 @@ input[type=radio],input[type=checkbox]{accent-color:var(--akzent);width:16px;hei
 <header><div class="logo"><!--LOGO--></div><h1>PDF zu Markdown</h1><span>Läuft ganz auf diesem Rechner. Keine KI, keine Tokens.</span></header>
 <div class="spalten">
   <section class="glas spalte">
-    <h2>1. PDFs wählen</h2>
+    <h2>1. Dateien wählen</h2>
     <div class="knoepfe">
-      <button id="pdfsWaehlen" class="klein">PDFs wählen…</button>
+      <button id="pdfsWaehlen" class="klein">Dateien wählen…</button>
       <button id="ordnerWaehlen" class="klein">Ganzen Ordner…</button>
       <button id="leeren" class="klein quiet">Auswahl leeren</button>
     </div>
@@ -204,11 +206,11 @@ input[type=radio],input[type=checkbox]{accent-color:var(--akzent);width:16px;hei
   <section class="glas spalte">
     <h2>2. Ablageort</h2>
     <div class="modus">
-      <label class="opt"><input type="radio" name="modus" value="neben" checked> Neben dem PDF</label>
+      <label class="opt"><input type="radio" name="modus" value="neben" checked> Neben der Datei</label>
       <label class="opt"><input type="radio" name="modus" value="ordner"> In diesen Ordner:
         <button id="zielWaehlen" class="klein" style="margin-left:auto">Ordner wählen…</button></label>
     </div>
-    <label class="opt" style="margin-bottom:6px"><input type="checkbox" id="zusammen"> Alle PDFs in eine einzige .md zusammenführen</label>
+    <label class="opt" style="margin-bottom:6px"><input type="checkbox" id="zusammen"> Alle Dateien in eine einzige .md zusammenführen</label>
     <div id="zname" style="display:none;margin-bottom:8px"><input type="text" id="zdatei" value="zusammen" aria-label="Dateiname der zusammengeführten Datei" style="width:100%;padding:7px 11px;border-radius:6px;border:1px solid var(--linie);background:var(--glas-dicht);color:var(--text);font:inherit"></div>
     <div class="zielpfad" id="zielpfad">Hier erscheint der gewählte Ordner</div>
     <div class="baum" id="rechts"></div>
@@ -246,7 +248,7 @@ function knoten(name, pfad, mitPdfs, beiKlick){
       const r = await api().liste(pfad, mitPdfs);
       for (const o of r.ordner) kinder.append(knoten(o.name, o.pfad, mitPdfs, beiKlick));
       for (const p of r.pdfs) kinder.append(pdfZeile(p.name, p.pfad));
-      if (!r.ordner.length && !r.pdfs.length) kinder.append(el('div', 'leer', mitPdfs ? 'Keine PDFs oder Unterordner' : 'Keine Unterordner'));
+      if (!r.ordner.length && !r.pdfs.length) kinder.append(el('div', 'leer', mitPdfs ? 'Keine Dateien oder Unterordner' : 'Keine Unterordner'));
     }
     box.classList.toggle('offen');
   }
@@ -277,7 +279,7 @@ async function baumStart(wurzel, mitPdfs, beiKlick){
 function zeichneAuswahl(){
   document.querySelectorAll('#links .pdf').forEach(z => z.classList.toggle('an', auswahl.includes(z.dataset.pfad)));
   const n = auswahl.length;
-  $('#zaehler').textContent = n ? n + (n === 1 ? ' PDF gewählt' : ' PDFs gewählt') : 'Noch nichts gewählt. PDF im Baum antippen.';
+  $('#zaehler').textContent = n ? n + (n === 1 ? ' Datei gewählt' : ' Dateien gewählt') : 'Noch nichts gewählt. Datei im Baum antippen.';
   const box = $('#auswahl'); box.replaceChildren();
   for (const p of auswahl){
     const d = el('div'), x = el('a', '', '×');
@@ -309,11 +311,11 @@ window.meldung = (art, wert) => {
 
 async function start(){
   if (laeuft) return;
-  if (!auswahl.length) return schreibe('fehler', 'Bitte zuerst links mindestens ein PDF wählen.');
+  if (!auswahl.length) return schreibe('fehler', 'Bitte zuerst links mindestens eine Datei wählen.');
   const modus = document.querySelector('input[name=modus]:checked').value;
-  if (modus === 'ordner' && !ziel) return schreibe('fehler', 'Bitte rechts einen Ordner wählen oder «Neben dem PDF» einstellen.');
+  if (modus === 'ordner' && !ziel) return schreibe('fehler', 'Bitte rechts einen Ordner wählen oder «Neben der Datei» einstellen.');
   laeuft = true; $('#start').disabled = true; $('#oeffnen').disabled = true; $('#fortschritt').style.width = '0';
-  schreibe('info', 'Start: ' + auswahl.length + ' PDF(s)…');
+  schreibe('info', 'Start: ' + auswahl.length + ' Datei(en)…');
   const z = $('#zusammen').checked ? ($('#zdatei').value.trim() || 'zusammen') : '';
   const r = await api().starte(auswahl, $('#force').checked, modus === 'ordner' ? ziel : '', z);
   if (r && r.fehler){ schreibe('fehler', r.fehler); laeuft = false; $('#start').disabled = false; }
@@ -329,7 +331,7 @@ window.addEventListener('pywebviewready', async () => {
   $('#pdfsWaehlen').onclick = async () => hinzu(await api().pdfs_dialog());
   $('#ordnerWaehlen').onclick = async () => {
     const r = await api().ordner_dialog();
-    if (r && r.leer) schreibe('info', 'In diesem Ordner liegen keine PDFs.'); else hinzu(r && r.pdfs);
+    if (r && r.leer) schreibe('info', 'In diesem Ordner liegen keine passenden Dateien.'); else hinzu(r && r.pdfs);
   };
   $('#leeren').onclick = () => { auswahl = []; zeichneAuswahl(); };
   $('#zielWaehlen').onclick = async () => { const d = await api().ziel_dialog(); if (d) setzeZiel(d); };
@@ -365,7 +367,7 @@ class Api:
     def pdfs_dialog(self):
         import webview
         r = self._fenster.create_file_dialog(webview.FileDialog.OPEN, allow_multiple=True,
-                                             file_types=("PDF (*.pdf)",))
+                                             file_types=("Dokumente (" + ";".join("*" + e for e in sorted(ENDUNGEN)) + ")",))
         return [str(p) for p in r or []]
 
     def ordner_dialog(self):

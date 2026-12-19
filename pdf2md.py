@@ -16,6 +16,8 @@ os.environ["PATH"] = os.pathsep.join([os.environ.get("PATH", ""), "/opt/homebrew
 
 import pymupdf4llm
 
+from formate import BILDER, OFFICE, unterstuetzt
+
 
 def ziel_fuer(pdf: Path, force: bool, zielordner: Path | None = None) -> Path:
     """Bestehende .md-Dateien werden ohne --force nie überschrieben."""
@@ -24,16 +26,6 @@ def ziel_fuer(pdf: Path, force: bool, zielordner: Path | None = None) -> Path:
     while ziel.exists() and not force:
         ziel, n = ordner / f"{pdf.stem} {n}.md", n + 1
     return ziel
-
-
-BILDER = {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp", ".gif", ".webp"}  # lokale Texterkennung (Tesseract)
-OFFICE = {".docx", ".pptx", ".xlsx", ".xls", ".html", ".htm", ".csv", ".json", ".xml", ".epub", ".zip"}  # MarkItDown, offline
-ENDUNGEN = {".pdf"} | BILDER | OFFICE
-
-
-def unterstuetzt(f: Path) -> bool:
-    # Office legt beim Öffnen Sperrdateien «~$name.docx» an, die nie Inhalt haben
-    return f.suffix.lower() in ENDUNGEN and not f.name.startswith(("~$", "."))
 
 
 def pdfs_in(pfade):
