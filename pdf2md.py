@@ -2,9 +2,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # /// script
 # requires-python = ">=3.11,<3.15"   # für 3.15 fehlt noch onnxruntime
-# dependencies = ["pymupdf4llm>=2.2,<3"]
+# dependencies = ["pymupdf4llm>=2.2,<3", "markitdown[docx,pptx,xlsx,xls]>=0.1,<1"]
 # ///
-"""PDF zu Markdown, komplett lokal. Die .md-Datei landet neben dem PDF."""
+"""Dateien (PDF, Word, PowerPoint, Excel, Bilder, Webseiten ...) zu Markdown, komplett lokal. Die .md-Datei landet neben der Datei."""
 import argparse, os, sys
 from pathlib import Path
 
@@ -26,16 +26,37 @@ def ziel_fuer(pdf: Path, force: bool, zielordner: Path | None = None) -> Path:
     return ziel
 
 
+BILDER = {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp", ".gif", ".webp"}  # lokale Texterkennung (Tesseract)
+OFFICE = {".docx", ".pptx", ".xlsx", ".xls", ".html", ".htm", ".csv", ".json", ".xml", ".epub", ".zip"}  # MarkItDown, offline
+ENDUNGEN = {".pdf"} | BILDER | OFFICE
+
+
+def unterstuetzt(f: Path) -> bool:
+    # Office legt beim Öffnen Sperrdateien «~$name.docx» an, die nie Inhalt haben
+    return f.suffix.lower() in ENDUNGEN and not f.name.startswith(("~$", "."))
+
+
 def pdfs_in(pfade):
+    """Name aus Version 1 behalten: liefert jetzt alle unterstützten Dateien."""
     for p in map(Path, pfade):
         if p.is_dir():
-            yield from sorted(f for f in p.rglob("*") if f.is_file() and f.suffix.lower() == ".pdf")
+            yield from sorted(f for f in p.rglob("*") if f.is_file() and unterstuetzt(f))
         else:
             yield p
 
 
 def text_von(pdf: Path, sprache="deu+eng") -> str:
-    text = pymupdf4llm.to_markdown(str(pdf), ocr_language=sprache)
+    endung = pdf.suffix.lower()
+    if endung in OFFICE:
+        from markitdown import MarkItDown  # erst hier: PDFs brauchen die Bibliothek nicht
+        # convert_local liest nur diese Datei, nie eine Internetadresse
+        text = MarkItDown(enable_plugins=False).convert_local(str(pdf)).markdown
+    elif endung in BILDER:
+        import pymupdf
+        with pymupdf.open(str(pdf)) as bild:  # Bild als einseitiges PDF, dann dieselbe OCR wie bei Scans
+            text = pymupdf4llm.to_markdown(pymupdf.open("pdf", bild.convert_to_pdf()), ocr_language=sprache)
+    else:
+        text = pymupdf4llm.to_markdown(str(pdf), ocr_language=sprache)
     if not text.strip():
         raise ValueError("kein Text erkannt")
     return text
@@ -59,16 +80,16 @@ def schreibe_zusammen(teile, ordner: Path, name: str, force=False) -> Path:
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("pfade", nargs="+", help="PDF-Dateien oder Ordner")
+    ap.add_argument("pfade", nargs="+", help="Dateien oder Ordner (PDF, Word, PowerPoint, Excel, Bilder, HTML, CSV, EPub, ZIP ...)")
     ap.add_argument("--sprache", default="deu+eng", help="Sprache der Texterkennung (Standard: deu+eng)")
     ap.add_argument("--force", action="store_true", help="bestehende .md-Dateien überschreiben")
     ap.add_argument("--ziel", type=Path, help="Ordner für die .md-Dateien (Standard: neben dem PDF)")
-    ap.add_argument("--zusammen", metavar="NAME", help="alle PDFs in eine einzige Datei NAME.md zusammenführen")
+    ap.add_argument("--zusammen", metavar="NAME", help="alle Dateien in eine einzige Datei NAME.md zusammenführen")
     args = ap.parse_args()
 
     pdfs = list(pdfs_in(args.pfade))
     if not pdfs:
-        sys.exit("Keine PDF-Dateien gefunden.")
+        sys.exit("Keine passenden Dateien gefunden.")
     fehler = 0
     if args.zusammen:
         teile = []

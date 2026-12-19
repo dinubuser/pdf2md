@@ -2,6 +2,8 @@
 
 Macht aus PDFs Markdown-Dateien. Läuft komplett auf deinem Rechner: keine KI-Dienste, keine Tokens, kein Upload deiner Dateien.
 
+**Version 2: nicht nur PDFs.** Auch Word (`.docx`), PowerPoint (`.pptx`), Excel (`.xlsx`, `.xls`), Bilder (`.png`, `.jpg`, `.tif` und mehr, mit Texterkennung), Webseiten (`.html`), `.csv`, `.json`, `.xml`, EPub und ZIP. PDFs und Bilder laufen über die eigene Engine mit Tesseract, die übrigen Formate über [MarkItDown](https://github.com/microsoft/markitdown) von Microsoft (MIT-Lizenz), ohne dessen Cloud-Dienste. Der KI-Server heisst jetzt `datei_zu_markdown`.
+
 ## Installation (macOS)
 
 ```bash
@@ -63,7 +65,8 @@ Ohne `--force` wird nichts überschrieben, stattdessen entsteht `datei 2.md`.
 ## Grenzen
 
 - Mehrspaltige Layouts, komplexe Tabellen und Formulare können durcheinandergeraten.
-- Bilder und Diagramme werden nicht beschrieben.
+- Bilder und Diagramme werden nicht beschrieben, nur Text darin wird erkannt.
+- PDFs in einer ZIP-Datei werden nicht umgewandelt, nur die übrigen Formate darin.
 - Texterkennung bei Scans ist nicht fehlerfrei. Wichtige Zahlen am Original prüfen.
 
 ## Lizenz

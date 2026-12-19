@@ -19,8 +19,8 @@ async def main():
         scan.save(d / "scan.pdf")
         async with stdio_client(server) as (r, w), ClientSession(r, w) as s:
             await s.initialize()
-            assert [t.name for t in (await s.list_tools()).tools] == ["pdf_zu_markdown"]
-            text = (await s.call_tool("pdf_zu_markdown", {"pfad": tmp})).content[0].text
+            assert [t.name for t in (await s.list_tools()).tools] == ["datei_zu_markdown"]
+            text = (await s.call_tool("datei_zu_markdown", {"pfad": tmp})).content[0].text
         assert text.count("OK:") == 2 and "Geheimer" not in text, text
         assert "Inhalt" in (d / "a.md").read_text()
     print("MCP-Test bestanden.")
