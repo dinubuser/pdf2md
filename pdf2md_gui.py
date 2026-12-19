@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # /// script
 # requires-python = ">=3.11,<3.15"   # für 3.15 fehlt noch onnxruntime
-# dependencies = ["pymupdf4llm>=2.2,<3", "pywebview>=5", "mcp>=2,<3"]
+# dependencies = ["pymupdf4llm>=2.2,<3", "markitdown[docx,pptx,xlsx,xls]>=0.1,<1", "pywebview>=5", "mcp>=2,<3"]
 # ///
 """Fenster für pdf2md (Glas-Oberfläche mit pywebview): links Dateien wählen, rechts den Ablageort. Start: uv run pdf2md_gui.py"""
 import json, os, shutil, string, subprocess, sys, threading, time
