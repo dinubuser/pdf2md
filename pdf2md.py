@@ -5,7 +5,7 @@
 # dependencies = ["pymupdf4llm>=2.2,<3", "markitdown[docx,pptx,xlsx,xls]>=0.1,<1"]
 # ///
 """Dateien (PDF, Word, PowerPoint, Excel, Bilder, Webseiten ...) zu Markdown, komplett lokal. Die .md-Datei landet neben der Datei."""
-import argparse, os, sys
+import argparse, os, re, sys
 from pathlib import Path
 
 TESSDATA = Path.home() / ".local/share/pdf2md/tessdata"  # von install.sh angelegt
@@ -35,6 +35,33 @@ def pdfs_in(pfade):
             yield from sorted(f for f in p.rglob("*") if f.is_file() and unterstuetzt(f))
         else:
             yield p
+
+
+FETT = re.compile(r"\*\*[^*]+\*\*")
+
+
+def _zellen(zeile: str):
+    return [z.strip() for z in zeile.strip()[1:-1].split("|")] if re.fullmatch(r"\s*\|.*\|\s*", zeile) else None
+
+
+def aufraeumen(text: str) -> str:
+    """Zwei kosmetische Fehler der PDF-Umwandlung beheben: <mark>-Tags und Tabellenköpfe, die über zwei Zeilen zerbrochen sind
+    («Pancuro-» und darunter «nium»). Nur sichere Fälle: alle Zellen fett und Kopfzellen enden mit Trennstrich."""
+    text = text.replace("<mark>", "").replace("</mark>", "")
+    zeilen, i = text.split("\n"), 0
+    while i + 2 < len(zeilen):
+        kopf, trenn, fort = _zellen(zeilen[i]), zeilen[i + 1], _zellen(zeilen[i + 2])
+        if (kopf and fort and len(kopf) == len(fort) and re.fullmatch(r"\s*\|(\s*:?-+:?\s*\|)+\s*", trenn)
+                and all(not z or FETT.fullmatch(z) for z in kopf + fort) and any(fort)
+                and all(not f or kopf[n].endswith("-**") or not kopf[n] for n, f in enumerate(fort))
+                and any(k.endswith("-**") for k in kopf)):
+            neu = []
+            for k, f in zip(kopf, fort):
+                k, f = k.strip("*"), f.strip("*")
+                neu.append(f"**{(k[:-1] if k.endswith('-') and f[:1].islower() else k) + f}**" if k or f else "")
+            zeilen[i:i + 3] = ["|" + "|".join(neu) + "|", trenn]
+        i += 1
+    return "\n".join(zeilen)
 
 
 WHISPER = Path.home() / ".local/share/pdf2md/whisper"  # hier liegt das Sprachmodell (ggml-*.bin)
@@ -71,6 +98,8 @@ def text_von(pdf: Path, sprache="deu+eng") -> str:
             text = pymupdf4llm.to_markdown(pymupdf.open("pdf", bild.convert_to_pdf()), ocr_language=sprache)
     else:
         text = pymupdf4llm.to_markdown(str(pdf), ocr_language=sprache)
+    if endung == ".pdf" or endung in BILDER:
+        text = aufraeumen(text)
     if not text.strip():
         raise ValueError("kein Text erkannt")
     return text
