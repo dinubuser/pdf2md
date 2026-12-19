@@ -48,6 +48,10 @@ Links wählst du die PDFs, rechts den Ablageort (Standard: neben dem PDF). Mehre
 - **Mac:** `uv run pdf2md_gui.py`
 - **Windows:** Die Datei `pdf2md.exe` von der Seite «Releases» laden und doppelklicken. Windows warnt beim ersten Start, weil das Programm nicht signiert ist: «Weitere Informationen» und dann «Trotzdem ausführen». Windows 10 braucht die Microsoft-Komponente WebView2, Windows 11 hat sie schon.
 
+**In die Zwischenablage:** Nach der Umwandlung kopiert «Markdown kopieren» den Text auf Mac und Windows in die Zwischenablage (mehrere PDFs: je ein Abschnitt). Mit dem Haken «Danach in die Zwischenablage kopieren» geschieht das automatisch. Die Dateien werden weiterhin gespeichert.
+
+**Mit der eigenen KI verbinden:** Oben rechts im Fenster steht «Mit meiner KI verbinden…». Das Fenster zeigt die gefundenen KI-Apps (Claude Code, Claude-App, ChatGPT-Desktop und Codex, Antigravity, Gemini CLI). Ein Klick auf «Verbinden» trägt das Programm dort ein, danach wandelt die KI PDFs selbst um. Es wird nur der Eintrag `pdf2md` ergänzt, vorher entsteht eine Sicherung der Einstellungsdatei (`.vor-pdf2md`). Die App muss dafür an ihrem endgültigen Ort liegen (Mac: Ordner «Programme»). Wird sie verschoben, im Fenster «Neu verbinden» klicken. Intern startet die KI-App das Programm mit `--mcp`.
+
 Für gescannte PDFs muss zusätzlich Tesseract installiert sein. Ohne Tesseract wandelt das Programm PDFs mit echtem Text um und meldet bei Scans, dass kein Text erkannt wurde.
 
 ## Im Terminal (auch Linux und Windows)

@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # /// script
 # requires-python = ">=3.11,<3.15"   # für 3.15 fehlt noch onnxruntime
-# dependencies = ["pymupdf4llm>=2.2,<3", "pywebview>=5"]
+# dependencies = ["pymupdf4llm>=2.2,<3", "pywebview>=5", "mcp>=2,<3"]
 # ///
 """Fenster für pdf2md (Glas-Oberfläche mit pywebview): links Dateien wählen, rechts den Ablageort. Start: uv run pdf2md_gui.py"""
 import json, os, shutil, string, subprocess, sys, threading, time
@@ -67,9 +67,10 @@ def hinweis(fehler: Exception) -> str:
     return text
 
 
-def laufe(pdfs, force, zielordner, melde, zusammen=None):
+def laufe(pdfs, force, zielordner, melde, zusammen=None, ergebnisse=None):
     """Wandelt nacheinander um. melde(art, wert): 'ok' und 'fehler' mit Text, 'fortschritt' mit Zahl.
-    zusammen = Dateiname (ohne .md): dann entsteht aus allen PDFs eine einzige Datei, sonst je PDF eine."""
+    zusammen = Dateiname (ohne .md): dann entsteht aus allen PDFs eine einzige Datei, sonst je PDF eine.
+    ergebnisse: Liste, in die die geschriebenen .md-Dateien eingetragen werden."""
     import pdf2md  # erst hier, der Import der Bibliothek dauert
     ok = fehler = 0
     teile = []
@@ -80,6 +81,8 @@ def laufe(pdfs, force, zielordner, melde, zusammen=None):
                 melde("ok", f"{pdf.name}  gelesen")
             else:
                 ziel = pdf2md.wandle(pdf, force=force, zielordner=zielordner)
+                if ergebnisse is not None:
+                    ergebnisse.append(ziel)
                 melde("ok", f"{pdf.name}  →  {ziel}")
             ok += 1
         except Exception as e:  # ein kaputtes PDF darf den Rest nicht stoppen
@@ -89,11 +92,60 @@ def laufe(pdfs, force, zielordner, melde, zusammen=None):
     if zusammen and teile:
         try:
             ziel = pdf2md.schreibe_zusammen(teile, zielordner or pdfs[0].parent, zusammen, force)
+            if ergebnisse is not None:
+                ergebnisse.append(ziel)
             melde("ok", f"{len(teile)} Dateien  →  {ziel}")
         except Exception as e:
             ok, fehler = 0, fehler + len(teile)
             melde("fehler", f"Zusammenführen: {e}")
     return ok, fehler
+
+
+def zwischenablage_text(dateien):
+    """Eine Datei: ihr Inhalt. Mehrere: je Datei ein Abschnitt mit Überschrift, getrennt durch eine Linie."""
+    texte = [(Path(d).stem, Path(d).read_text(encoding="utf-8")) for d in dateien]
+    if len(texte) == 1:
+        return texte[0][1]
+    return "\n\n---\n\n".join(f"# {name}\n\n{text.strip()}" for name, text in texte)
+
+
+def kopiere(text):
+    """Legt Text in die Zwischenablage (Mac: pbcopy, Windows: Win32-Schnittstelle, ohne Zusatzprogramm)."""
+    if sys.platform == "darwin":
+        subprocess.run(["pbcopy"], input=text.encode("utf-8"), check=True, env={**os.environ, "LC_ALL": "en_US.UTF-8"})
+    elif os.name == "nt":
+        _kopiere_windows(text)
+    else:
+        raise RuntimeError("Kopieren wird auf Mac und Windows unterstützt.")
+
+
+def _kopiere_windows(text):
+    import ctypes
+    from ctypes import wintypes
+    k32, u32 = ctypes.windll.kernel32, ctypes.windll.user32
+    u32.OpenClipboard.argtypes, u32.OpenClipboard.restype = [wintypes.HWND], wintypes.BOOL
+    u32.SetClipboardData.argtypes, u32.SetClipboardData.restype = [wintypes.UINT, wintypes.HANDLE], wintypes.HANDLE
+    k32.GlobalAlloc.argtypes, k32.GlobalAlloc.restype = [wintypes.UINT, ctypes.c_size_t], wintypes.HANDLE
+    k32.GlobalLock.argtypes, k32.GlobalLock.restype = [wintypes.HANDLE], wintypes.LPVOID
+    k32.GlobalUnlock.argtypes = [wintypes.HANDLE]
+    daten = (text.replace("\r\n", "\n").replace("\n", "\r\n") + "\0").encode("utf-16-le")
+    speicher = k32.GlobalAlloc(0x0002, len(daten))  # GMEM_MOVEABLE
+    if not speicher:
+        raise RuntimeError("Kein Speicher für die Zwischenablage.")
+    ctypes.memmove(k32.GlobalLock(speicher), daten, len(daten))
+    k32.GlobalUnlock(speicher)
+    for _ in range(20):  # die Zwischenablage kann kurz von einem anderen Programm belegt sein
+        if u32.OpenClipboard(None):
+            break
+        time.sleep(0.05)
+    else:
+        raise RuntimeError("Die Zwischenablage ist gerade belegt.")
+    try:
+        u32.EmptyClipboard()
+        if not u32.SetClipboardData(13, speicher):  # CF_UNICODETEXT
+            raise RuntimeError("Kopieren fehlgeschlagen.")
+    finally:
+        u32.CloseClipboard()
 
 
 def oeffne(ordner: Path):
@@ -184,13 +236,25 @@ input[type=radio],input[type=checkbox]{accent-color:var(--akzent);width:16px;hei
 .balken i{display:block;height:100%;width:0;background:var(--akzent);border-radius:99px;transition:width 220ms ease-out}
 .log{height:86px;overflow:auto;font:12.5px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;-webkit-user-select:text;user-select:text}
 .log .ok{color:var(--ok)}.log .fehler{color:var(--fehler)}.log .info{color:var(--text2)}
+.schleier{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;padding:24px;z-index:10}
+.schleier.an{display:flex}
+.dialog{width:min(560px,100%);max-height:100%;overflow:auto;padding:20px 22px;background:var(--glas-dicht)}
+.dialog h2{font-size:17px}
+.dialog p{color:var(--text2);font-size:13px;margin-bottom:10px}
+.ki-zeile{display:flex;align-items:center;gap:12px;padding:9px 4px;border-top:1px solid var(--linie)}
+.ki-zeile .ki-name{flex:1}
+.ki-zeile .ki-zustand{font-size:12.5px;color:var(--text2)}
+.ki-zeile.verbunden .ki-zustand{color:var(--ok)}
+.ki-meldung{margin:10px 0 2px;font-size:13px;min-height:18px}
+.ki-meldung.fehler{color:var(--fehler)}.ki-meldung.ok{color:var(--ok)}
 @media (prefers-reduced-transparency: reduce){
   .glas{background:var(--glas-dicht);-webkit-backdrop-filter:none;backdrop-filter:none}}
 @media (prefers-reduced-motion: reduce){*{transition:none!important}}
 @media (prefers-contrast: more){:root{--linie:rgba(128,128,128,.7);--glas:var(--glas-dicht)}}
 </style></head>
 <body><div class="seite">
-<header><div class="logo"><!--LOGO--></div><h1>PDF zu Markdown</h1><span>Läuft ganz auf diesem Rechner. Keine KI, keine Tokens.</span></header>
+<header><div class="logo"><!--LOGO--></div><h1>PDF zu Markdown</h1><span>Läuft ganz auf diesem Rechner. Keine KI, keine Tokens.</span>
+  <button id="kiOeffnen" class="klein" style="margin-left:auto">Mit meiner KI verbinden…</button></header>
 <div class="spalten">
   <section class="glas spalte">
     <h2>1. Dateien wählen</h2>
@@ -219,7 +283,9 @@ input[type=radio],input[type=checkbox]{accent-color:var(--akzent);width:16px;hei
 <section class="glas unten">
   <div class="leiste">
     <label class="opt"><input type="checkbox" id="force"> Vorhandene .md-Dateien überschreiben</label>
+    <label class="opt"><input type="checkbox" id="autokopie"> Danach in die Zwischenablage kopieren</label>
     <span class="platz"></span>
+    <button id="kopieren" disabled>Markdown kopieren</button>
     <button id="oeffnen" disabled>Ordner öffnen</button>
     <button id="start" class="haupt">Umwandeln</button>
   </div>
@@ -227,6 +293,13 @@ input[type=radio],input[type=checkbox]{accent-color:var(--akzent);width:16px;hei
   <div class="log" id="log"></div>
 </section>
 </div>
+<div class="schleier" id="kiSchleier"><section class="glas dialog" role="dialog" aria-labelledby="kiTitel">
+  <h2 id="kiTitel">Mit meiner KI verbinden</h2>
+  <p>Danach kann deine KI-App PDFs selbst in Markdown umwandeln. Es wird nur ein Eintrag «pdf2md» in der Einstellung der App ergänzt, andere Einträge bleiben. Eine Sicherung der Datei wird vorher angelegt. Nach dem Verbinden die KI-App einmal neu starten.</p>
+  <div id="kiListe"></div>
+  <div class="ki-meldung" id="kiMeldung"></div>
+  <div class="leiste" style="margin-top:12px"><button id="kiBefehl">Andere App: Befehl kopieren</button><span class="platz"></span><button id="kiSchliessen">Schliessen</button></div>
+</section></div>
 <script>
 const $ = s => document.querySelector(s);
 const api = () => window.pywebview.api;
@@ -305,7 +378,7 @@ window.meldung = (art, wert) => {
   if (art === 'fortschritt'){ $('#fortschritt').style.width = (100 * wert / Math.max(auswahl.length, 1)) + '%'; }
   else if (art === 'fertig'){
     schreibe(wert.fehler ? 'fehler' : 'ok', 'Fertig: ' + wert.ok + ' umgewandelt, ' + wert.fehler + ' Fehler.');
-    laeuft = false; $('#start').disabled = false; $('#oeffnen').disabled = false; letztesZiel = wert.ziel;
+    laeuft = false; $('#start').disabled = false; $('#oeffnen').disabled = false; $('#kopieren').disabled = !wert.ok; letztesZiel = wert.ziel;
   } else schreibe(art, wert);
 };
 
@@ -314,10 +387,10 @@ async function start(){
   if (!auswahl.length) return schreibe('fehler', 'Bitte zuerst links mindestens eine Datei wählen.');
   const modus = document.querySelector('input[name=modus]:checked').value;
   if (modus === 'ordner' && !ziel) return schreibe('fehler', 'Bitte rechts einen Ordner wählen oder «Neben der Datei» einstellen.');
-  laeuft = true; $('#start').disabled = true; $('#oeffnen').disabled = true; $('#fortschritt').style.width = '0';
+  laeuft = true; $('#start').disabled = true; $('#oeffnen').disabled = true; $('#kopieren').disabled = true; $('#fortschritt').style.width = '0';
   schreibe('info', 'Start: ' + auswahl.length + ' Datei(en)…');
   const z = $('#zusammen').checked ? ($('#zdatei').value.trim() || 'zusammen') : '';
-  const r = await api().starte(auswahl, $('#force').checked, modus === 'ordner' ? ziel : '', z);
+  const r = await api().starte(auswahl, $('#force').checked, modus === 'ordner' ? ziel : '', z, $('#autokopie').checked);
   if (r && r.fehler){ schreibe('fehler', r.fehler); laeuft = false; $('#start').disabled = false; }
 }
 
@@ -336,9 +409,44 @@ window.addEventListener('pywebviewready', async () => {
   $('#leeren').onclick = () => { auswahl = []; zeichneAuswahl(); };
   $('#zielWaehlen').onclick = async () => { const d = await api().ziel_dialog(); if (d) setzeZiel(d); };
   $('#oeffnen').onclick = () => api().oeffne(letztesZiel);
+  $('#kopieren').onclick = async () => {
+    const r = await api().kopiere_letzte();
+    schreibe(r.fehler ? 'fehler' : 'ok', r.fehler || ('In die Zwischenablage kopiert (' + r.zeichen + ' Zeichen aus ' + r.dateien + (r.dateien === 1 ? ' Datei' : ' Dateien') + ').'));
+  };
   $('#zusammen').onchange = () => { $('#zname').style.display = $('#zusammen').checked ? 'block' : 'none'; };
   $('#start').onclick = start;
+  $('#kiOeffnen').onclick = kiOeffnen;
+  $('#kiBefehl').onclick = async () => {
+    const r = await api().ki_befehl_kopieren();
+    kiMeldung(r.fehler ? 'fehler' : 'ok', r.fehler || 'Befehl kopiert. In der anderen App unter MCP oder Tools einfügen.');
+  };
+  $('#kiSchliessen').onclick = () => $('#kiSchleier').classList.remove('an');
 });
+
+// ---- Mit meiner KI verbinden
+const KI_TEXT = {fehlt: 'nicht gefunden', offen: 'nicht verbunden', verbunden: 'verbunden', veraltet: 'am alten Ort'};
+function kiMeldung(art, text){ const m = $('#kiMeldung'); m.className = 'ki-meldung ' + art; m.textContent = text; }
+async function kiZeichne(){
+  const r = await api().ki_status(), box = $('#kiListe');
+  box.replaceChildren();
+  for (const z of r.ziele){
+    const zeile = el('div', 'ki-zeile ' + z.zustand);
+    const knopf = el('button', 'klein', z.zustand === 'verbunden' ? 'Trennen' : z.zustand === 'veraltet' ? 'Neu verbinden' : 'Verbinden');
+    knopf.disabled = z.zustand === 'fehlt' || (z.zustand !== 'verbunden' && !!r.ortsproblem);
+    knopf.onclick = async () => {
+      knopf.disabled = true; kiMeldung('', '');
+      const a = await api().ki_aendere(z.id, z.zustand === 'verbunden' ? 'trennen' : 'verbinden');
+      if (a.fehler) kiMeldung('fehler', z.name + ': ' + a.fehler);
+      else kiMeldung('ok', z.zustand === 'verbunden' ? z.name + ' getrennt.' : z.name + ' verbunden. Bitte die App einmal neu starten.');
+      kiZeichne();
+    };
+    zeile.append(el('span', 'ki-name', z.name), el('span', 'ki-zustand', KI_TEXT[z.zustand]), knopf);
+    box.append(zeile);
+  }
+  if (r.ortsproblem) kiMeldung('fehler', r.ortsproblem);
+  else if (r.fehler) kiMeldung('fehler', r.fehler);
+}
+async function kiOeffnen(){ $('#kiSchleier').classList.add('an'); kiMeldung('', ''); await kiZeichne(); }
 </script></body></html>
 """
 
@@ -355,6 +463,7 @@ class Api:
     def __init__(self):
         self._fenster = None
         self._laeuft = False
+        self._letzte = []
 
     def wurzeln(self):
         return [{"name": n, "pfad": str(p)} for n, p in wurzeln()]
@@ -387,7 +496,41 @@ class Api:
         if pfad:
             oeffne(Path(pfad))
 
-    def starte(self, pdfs, force, ziel, zusammen=''):
+    def ki_status(self):
+        import ki_anbindung
+        try:
+            return {"ziele": ki_anbindung.status(), "ortsproblem": ki_anbindung.ortsproblem()}
+        except Exception as e:
+            return {"ziele": [], "fehler": str(e)}
+
+    def ki_aendere(self, id_, aktion):
+        import ki_anbindung
+        try:
+            (ki_anbindung.verbinde if aktion == "verbinden" else ki_anbindung.trenne)(id_)
+            return {}
+        except Exception as e:
+            return {"fehler": str(e)}
+
+    def ki_befehl_kopieren(self):
+        import ki_anbindung
+        try:
+            kopiere(ki_anbindung.befehlstext())
+            return {}
+        except Exception as e:
+            return {"fehler": str(e)}
+
+    def kopiere_letzte(self):
+        """Der Knopf «Markdown kopieren»: Ergebnis der letzten Umwandlung in die Zwischenablage."""
+        if not self._letzte:
+            return {"fehler": "Es gibt noch kein Ergebnis zum Kopieren."}
+        try:
+            text = zwischenablage_text(self._letzte)
+            kopiere(text)
+            return {"zeichen": len(text), "dateien": len(self._letzte)}
+        except Exception as e:
+            return {"fehler": str(e)}
+
+    def starte(self, pdfs, force, ziel, zusammen='', kopieren=False):
         if self._laeuft:
             return {"fehler": "Es läuft schon eine Umwandlung."}
         self._laeuft = True
@@ -400,11 +543,17 @@ class Api:
 
         def arbeit():
             ok = fehler = 0
+            ergebnisse = []
             try:
-                ok, fehler = laufe(pdfs, force, zielordner, sende, zusammen)
+                ok, fehler = laufe(pdfs, force, zielordner, sende, zusammen, ergebnisse)
             except Exception as e:
                 fehler = 1
                 sende("fehler", f"Abbruch: {e}")
+            self._letzte = ergebnisse
+            if kopieren and ergebnisse:
+                r = self.kopiere_letzte()
+                sende("fehler" if "fehler" in r else "ok",
+                      r["fehler"] if "fehler" in r else f"In die Zwischenablage kopiert ({r['zeichen']} Zeichen).")
             self._laeuft = False
             sende("fertig", {"ok": ok, "fehler": fehler, "ziel": str(zielordner or pdfs[0].parent)})
 
@@ -440,7 +589,22 @@ def _selbsttest(fenster, rest, ergebnis):
         fenster.destroy()
 
 
+def mcp_modus():
+    """Die App als MCP-Server für KI-Apps (stdio). So startet eine KI-App sie nach «Mit meiner KI verbinden»."""
+    import io
+    if sys.stdin is None:  # Fenster-Programm ohne Konsole (Windows): Pipes der KI-App direkt öffnen
+        sys.stdin = io.TextIOWrapper(open(0, "rb", closefd=False), encoding="utf-8")
+    if sys.stdout is None:
+        sys.stdout = io.TextIOWrapper(open(1, "wb", closefd=False), encoding="utf-8")
+    if sys.stderr is None:
+        sys.stderr = open(os.devnull, "w")
+    from mcp_server import mcp
+    mcp.run()
+
+
 def main():
+    if "--mcp" in sys.argv:
+        return mcp_modus()
     # Als Fenster-Programm ohne Konsole (Windows) fehlen stdout und stderr, Bibliotheken würden daran scheitern
     if sys.stdout is None:
         sys.stdout = open(os.devnull, "w")
