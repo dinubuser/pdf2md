@@ -37,6 +37,13 @@ with tempfile.TemporaryDirectory() as tmp:
     assert (d / "Test Datei.md").read_text() == "meine Notiz", "bestehende Datei wurde überschrieben"
     assert (d / "Test Datei 2.md").exists()
 
+    # Zielordner: .md landet dort statt neben dem PDF, Ordner wird bei Bedarf angelegt
+    ziel = d / "ausgabe" / "unter"
+    assert lauf("--ziel", ziel, d / "Test Datei.pdf").returncode == 0
+    assert "Grosser Titel" in (ziel / "Test Datei.md").read_text()
+    assert lauf("--ziel", ziel, d / "Test Datei.pdf").returncode == 0
+    assert (ziel / "Test Datei 2.md").exists(), "bestehende Datei im Zielordner wurde überschrieben"
+
     (d / "kaputt.pdf").write_text("kein pdf")
     assert lauf(d / "kaputt.pdf").returncode == 1
 print("Alle Tests bestanden.")

@@ -39,12 +39,23 @@ Ohne Skript: Server von Hand eintragen mit dem Befehl `uv run --quiet /pfad/zu/p
 
 Entfernen: Den Eintrag `pdf2md` in den MCP-Einstellungen der jeweiligen App löschen.
 
+## Mit Fenster (Mac und Windows)
+
+Links wählst du die PDFs, rechts den Ablageort (Standard: neben dem PDF). Mehrere PDFs ergeben auf Wunsch eine einzige `.md` (Haken «zusammenführen»), sonst je PDF eine. Beide Seiten zeigen einen Ordnerbaum, dazu gibt es Knöpfe für den normalen Dateidialog. Alles läuft auf deinem Rechner, es wird keine KI benutzt und es werden keine Tokens verbraucht.
+
+- **Mac:** `uv run pdf2md_gui.py`
+- **Windows:** Die Datei `pdf2md.exe` von der Seite «Releases» laden und doppelklicken. Windows warnt beim ersten Start, weil das Programm nicht signiert ist: «Weitere Informationen» und dann «Trotzdem ausführen». Windows 10 braucht die Microsoft-Komponente WebView2, Windows 11 hat sie schon.
+
+Für gescannte PDFs muss zusätzlich Tesseract installiert sein. Ohne Tesseract wandelt das Programm PDFs mit echtem Text um und meldet bei Scans, dass kein Text erkannt wurde.
+
 ## Im Terminal (auch Linux und Windows)
 
 ```bash
 uv run pdf2md.py rechnung.pdf
 uv run pdf2md.py ~/Documents/Berichte      # ganzer Ordner mit Unterordnern
 uv run pdf2md.py --force datei.pdf         # vorhandene .md überschreiben
+uv run pdf2md.py --ziel ~/Notizen datei.pdf  # .md in diesen Ordner legen
+uv run pdf2md.py --zusammen buch a.pdf b.pdf   # alle PDFs in eine einzige buch.md
 ```
 
 Ohne `--force` wird nichts überschrieben, stattdessen entsteht `datei 2.md`.

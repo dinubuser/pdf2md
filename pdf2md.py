@@ -17,11 +17,12 @@ os.environ["PATH"] = os.pathsep.join([os.environ.get("PATH", ""), "/opt/homebrew
 import pymupdf4llm
 
 
-def ziel_fuer(pdf: Path, force: bool) -> Path:
+def ziel_fuer(pdf: Path, force: bool, zielordner: Path | None = None) -> Path:
     """Bestehende .md-Dateien werden ohne --force nie überschrieben."""
-    ziel, n = pdf.with_suffix(".md"), 2
+    ordner = zielordner or pdf.parent
+    ziel, n = ordner / f"{pdf.stem}.md", 2
     while ziel.exists() and not force:
-        ziel, n = pdf.with_name(f"{pdf.stem} {n}.md"), n + 1
+        ziel, n = ordner / f"{pdf.stem} {n}.md", n + 1
     return ziel
 
 
@@ -33,12 +34,26 @@ def pdfs_in(pfade):
             yield p
 
 
-def wandle(pdf: Path, sprache="deu+eng", force=False) -> Path:
+def text_von(pdf: Path, sprache="deu+eng") -> str:
     text = pymupdf4llm.to_markdown(str(pdf), ocr_language=sprache)
     if not text.strip():
         raise ValueError("kein Text erkannt")
-    ziel = ziel_fuer(pdf, force)
+    return text
+
+
+def wandle(pdf: Path, sprache="deu+eng", force=False, zielordner: Path | None = None) -> Path:
+    text = text_von(pdf, sprache)
+    ziel = ziel_fuer(pdf, force, zielordner)
+    ziel.parent.mkdir(parents=True, exist_ok=True)
     ziel.write_text(text, encoding="utf-8")
+    return ziel
+
+
+def schreibe_zusammen(teile, ordner: Path, name: str, force=False) -> Path:
+    """Eine einzige .md aus mehreren PDFs. teile = [(PDF-Dateiname, Markdown-Text), ...], je Abschnitt mit Überschrift."""
+    ziel = ziel_fuer(Path(name + ".pdf"), force, ordner)
+    ziel.parent.mkdir(parents=True, exist_ok=True)
+    ziel.write_text("\n\n---\n\n".join(f"# {n}\n\n{t.strip()}" for n, t in teile) + "\n", encoding="utf-8")
     return ziel
 
 
@@ -47,15 +62,29 @@ def main():
     ap.add_argument("pfade", nargs="+", help="PDF-Dateien oder Ordner")
     ap.add_argument("--sprache", default="deu+eng", help="Sprache der Texterkennung (Standard: deu+eng)")
     ap.add_argument("--force", action="store_true", help="bestehende .md-Dateien überschreiben")
+    ap.add_argument("--ziel", type=Path, help="Ordner für die .md-Dateien (Standard: neben dem PDF)")
+    ap.add_argument("--zusammen", metavar="NAME", help="alle PDFs in eine einzige Datei NAME.md zusammenführen")
     args = ap.parse_args()
 
     pdfs = list(pdfs_in(args.pfade))
     if not pdfs:
         sys.exit("Keine PDF-Dateien gefunden.")
     fehler = 0
+    if args.zusammen:
+        teile = []
+        for pdf in pdfs:
+            try:
+                teile.append((pdf.name, text_von(pdf, args.sprache)))
+            except Exception as e:
+                fehler += 1
+                print(f"FEHLER  {pdf.name}: {e}", file=sys.stderr)
+        if not teile:
+            sys.exit(1)
+        print(f"OK      {schreibe_zusammen(teile, args.ziel or pdfs[0].parent, args.zusammen, args.force)}")
+        sys.exit(1 if fehler else 0)
     for pdf in pdfs:
         try:
-            print(f"OK      {wandle(pdf, args.sprache, args.force)}")
+            print(f"OK      {wandle(pdf, args.sprache, args.force, args.ziel)}")
         except Exception as e:  # ein kaputtes PDF darf den Rest nicht stoppen
             fehler += 1
             print(f"FEHLER  {pdf.name}: {e}", file=sys.stderr)

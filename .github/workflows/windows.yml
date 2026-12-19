@@ -1,0 +1,45 @@
+name: Windows-Programm bauen
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Tests (ohne Scan-Erkennung, dafür bräuchte es Tesseract)
+        run: uv run --python 3.13 test_gui.py --ohne-fenster
+
+      - name: Programm bauen
+        run: >
+          uv run --python 3.13 --with pymupdf4llm --with pywebview --with pyinstaller
+          pyinstaller --noconfirm --onefile --windowed --name pdf2md
+          --collect-all pymupdf4llm --collect-all pymupdf --collect-all webview --collect-submodules onnxruntime
+          pdf2md_gui.py
+
+      - name: Probe mit dem fertigen Programm (Fenster aufbauen, PDF umwandeln)
+        shell: pwsh
+        run: |
+          uv run --python 3.13 --with pymupdf python -c "import pymupdf; d=pymupdf.open(); d.new_page().insert_text((72,80),'Exe Probe',fontsize=20); d.save('probe.pdf')"
+          $p = Start-Process -FilePath dist\pdf2md.exe -ArgumentList "--selbsttest","probe.pdf" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Programm endete mit Code $($p.ExitCode)" }
+          if (-not (Select-String -Path probe.md -Pattern "Exe Probe" -Quiet)) { throw "probe.md enthält den Text nicht" }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pdf2md-windows
+          path: dist/pdf2md.exe
+
+      - name: An die Veröffentlichung auf GitHub hängen (nur bei Versions-Tag)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/pdf2md.exe
