@@ -6,13 +6,16 @@ Macht aus PDFs Markdown-Dateien. Läuft komplett auf deinem Rechner: keine KI-Di
 
 ## Installation (macOS)
 
-Ein Befehl im Terminal richtet alles ein (Homebrew, uv, Tesseract, das Tool und die App auf dem Schreibtisch):
+Die einfache Installation mit Anleitung gibt es auf [buser-digital.ch/pdf-zu-markdown](https://buser-digital.ch/pdf-zu-markdown/). Für Entwickler von Hand:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/dinubuser/pdf2md/main/Mac-Installer.command | bash
+brew install uv tesseract      # tesseract nur für eingescannte PDFs
+git clone https://github.com/dinubuser/pdf2md.git
+cd pdf2md
+./install.sh
 ```
 
-Die ausführliche Anleitung steht in [ANLEITUNG-MAC.md](ANLEITUNG-MAC.md). Doppelklick auf die App öffnet das Fenster, Dateien auf die App ziehen wandelt sie direkt um. Verschiebst du den Ordner `pdf2md`, den Installer nochmals starten.
+Danach liegt auf dem Schreibtisch die App **PDF zu Markdown**. Doppelklick öffnet das Fenster, Dateien darauf ziehen wandelt sie um. Verschiebst du den Ordner, starte `install.sh` nochmals.
 
 Beim ersten Mal lädt das Tool die Bibliothek und die Sprachdaten aus dem Internet, danach läuft es offline.
 
