@@ -66,7 +66,6 @@ Ohne `--force` wird nichts überschrieben, stattdessen entsteht `datei 2.md`.
 
 - Mehrspaltige Layouts, komplexe Tabellen und Formulare können durcheinandergeraten.
 - Bilder und Diagramme werden nicht beschrieben, nur Text darin wird erkannt.
-- PDFs in einer ZIP-Datei werden nicht umgewandelt, nur die übrigen Formate darin.
 - Texterkennung bei Scans ist nicht fehlerfrei. Wichtige Zahlen am Original prüfen.
 
 ## Lizenz
