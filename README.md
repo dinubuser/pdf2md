@@ -66,6 +66,18 @@ uv run pdf2md.py --zusammen buch a.pdf b.pdf   # alle PDFs in eine einzige buch.
 
 Ohne `--force` wird nichts überschrieben, stattdessen entsteht `datei 2.md`.
 
+## Ton (optional)
+
+Aufnahmen (`.mp3`, `.wav`, `.m4a`, `.aac`, `.flac`, `.ogg`, `.opus`, `.aiff`) werden lokal in Text umgewandelt, mit [whisper.cpp](https://github.com/ggml-org/whisper.cpp). Nichts verlässt deinen Rechner. Dafür brauchst du einmalig:
+
+```bash
+brew install whisper-cpp ffmpeg
+mkdir -p ~/.local/share/pdf2md/whisper
+curl -L -o ~/.local/share/pdf2md/whisper/ggml-small.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.bin
+```
+
+`small` ist rund 470 MB gross und für Deutsch ordentlich. Genauer, aber langsamer sind `medium` und `large-v3-turbo` (bis 1,6 GB): Datei mit dem Namen `ggml-medium.bin` bzw. `ggml-large-v3-turbo.bin` in denselben Ordner legen, das grösste Modell wird genommen. Die Sprache wird erkannt. Fehlt etwas, sagt das Programm, was.
+
 ## Grenzen
 
 - Mehrspaltige Layouts, komplexe Tabellen und Formulare können durcheinandergeraten.

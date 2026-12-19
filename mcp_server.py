@@ -18,7 +18,7 @@ mcp = MCPServer("pdf2md")
 def datei_zu_markdown(pfad: str) -> str:
     """Wandelt eine Datei oder alle Dateien eines Ordners lokal in Markdown um.
 
-    Geht mit PDF (auch Scans), Word, PowerPoint, Excel, Bildern (Texterkennung), HTML, CSV, JSON, XML, EPub und ZIP.
+    Geht mit PDF (auch Scans), Word, PowerPoint, Excel, Bildern (Texterkennung), HTML, CSV, JSON, XML, EPub, ZIP und Aufnahmen (nur mit whisper-cli und Sprachmodell).
     pfad: absoluter Pfad auf diesem Computer. Die .md-Datei entsteht neben der Datei,
     nichts wird überschrieben. Zurück kommen nur die Pfade, nicht der Inhalt:
     Die Datei nur öffnen, wenn der Benutzer den Inhalt braucht.

@@ -4,7 +4,8 @@ from pathlib import Path
 
 BILDER = {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp", ".gif", ".webp"}  # lokale Texterkennung (Tesseract)
 OFFICE = {".docx", ".pptx", ".xlsx", ".xls", ".html", ".htm", ".csv", ".json", ".xml", ".epub", ".zip"}  # MarkItDown, offline
-ENDUNGEN = {".pdf"} | BILDER | OFFICE
+TON = {".mp3", ".wav", ".m4a", ".aac", ".flac", ".ogg", ".opus", ".aiff"}  # lokale Sprache-zu-Text mit whisper.cpp, braucht Zusatzprogramme
+ENDUNGEN = {".pdf"} | BILDER | OFFICE | TON
 
 
 def unterstuetzt(f: Path) -> bool:

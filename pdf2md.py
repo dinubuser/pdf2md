@@ -16,7 +16,7 @@ os.environ["PATH"] = os.pathsep.join([os.environ.get("PATH", ""), "/opt/homebrew
 
 import pymupdf4llm
 
-from formate import BILDER, OFFICE, unterstuetzt
+from formate import BILDER, OFFICE, TON, unterstuetzt
 
 
 def ziel_fuer(pdf: Path, force: bool, zielordner: Path | None = None) -> Path:
@@ -37,12 +37,34 @@ def pdfs_in(pfade):
             yield p
 
 
+WHISPER = Path.home() / ".local/share/pdf2md/whisper"  # hier liegt das Sprachmodell (ggml-*.bin)
+
+
+def ton_zu_text(datei: Path) -> str:
+    import shutil, subprocess, tempfile
+    modell = os.environ.get("PDF2MD_WHISPER_MODELL") or next(
+        (str(m) for n in ("large", "medium", "small", "base", "tiny") for m in sorted(WHISPER.glob(f"ggml-{n}*.bin"))), "")
+    fehlt = [n for n in ("ffmpeg", "whisper-cli") if not shutil.which(n)]
+    if fehlt or not modell:
+        raise ValueError("Für Ton fehlt: " + ", ".join(fehlt + ([] if modell else [f"Sprachmodell in {WHISPER}"]))
+                         + ". Anleitung: README, Abschnitt «Ton»")
+    with tempfile.TemporaryDirectory() as tmp:
+        wav = Path(tmp) / "ton.wav"
+        subprocess.run(["ffmpeg", "-v", "error", "-i", str(datei), "-ar", "16000", "-ac", "1", "-c:a", "pcm_s16le", str(wav)],
+                       check=True, capture_output=True)
+        subprocess.run(["whisper-cli", "-m", modell, "-f", str(wav), "-l", "auto", "-nt", "-otxt", "-of", str(wav.with_suffix(""))],
+                       check=True, capture_output=True)
+        return wav.with_suffix(".txt").read_text(encoding="utf-8").strip()
+
+
 def text_von(pdf: Path, sprache="deu+eng") -> str:
     endung = pdf.suffix.lower()
     if endung in OFFICE:
         from markitdown import MarkItDown  # erst hier: PDFs brauchen die Bibliothek nicht
         # convert_local liest nur diese Datei, nie eine Internetadresse
         text = MarkItDown(enable_plugins=False).convert_local(str(pdf)).markdown
+    elif endung in TON:
+        text = ton_zu_text(pdf)
     elif endung in BILDER:
         import pymupdf
         with pymupdf.open(str(pdf)) as bild:  # Bild als einseitiges PDF, dann dieselbe OCR wie bei Scans
