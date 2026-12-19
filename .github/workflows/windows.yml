@@ -22,7 +22,7 @@ jobs:
       - name: Programm bauen
         run: >
           uv run --python 3.13 --with pymupdf4llm --with pywebview --with pyinstaller
-          pyinstaller --noconfirm --onefile --windowed --name pdf2md
+          pyinstaller --noconfirm --onefile --windowed --name pdf2md --icon assets/icon.ico
           --collect-all pymupdf4llm --collect-all pymupdf --collect-all webview --collect-submodules onnxruntime
           pdf2md_gui.py
 
