@@ -3,7 +3,7 @@
 # dependencies = ["pymupdf4llm>=2.2,<3", "mcp>=2,<3"]
 # ///
 """Start: uv run test_mcp.py  (spricht den Server so an wie eine KI-App). Mit Argumenten: eigener Startbefehl."""
-import asyncio, sys, tempfile
+import asyncio, shutil, sys, tempfile
 from pathlib import Path
 import pymupdf
 from mcp import ClientSession, StdioServerParameters
@@ -24,7 +24,8 @@ async def main():
             await s.initialize()
             assert [t.name for t in (await s.list_tools()).tools] == ["datei_zu_markdown"]
             text = (await s.call_tool("datei_zu_markdown", {"pfad": tmp})).content[0].text
-        assert text.count("OK:") == 2 and "Geheimer" not in text, text
+        erwartet = 2 if shutil.which("tesseract") else 1  # ohne Tesseract (z. B. Windows-Runner) scheitert nur der Scan
+        assert text.count("OK:") == erwartet and "Geheimer" not in text, text
         assert "Inhalt" in (d / "a.md").read_text()
     print("MCP-Test bestanden.")
 
