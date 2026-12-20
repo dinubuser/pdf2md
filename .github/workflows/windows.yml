@@ -17,13 +17,16 @@ jobs:
       - uses: astral-sh/setup-uv@v6
 
       - name: Tests (ohne Scan-Erkennung, dafür bräuchte es Tesseract)
-        run: uv run --python 3.13 test_gui.py --ohne-fenster
+        run: |
+          uv run --python 3.13 test_gui.py --ohne-fenster
+          uv run --python 3.13 test_ki_anbindung.py
 
       - name: Programm bauen
         run: >
-          uv run --python 3.13 --with pymupdf4llm --with pywebview --with pyinstaller
+          uv run --python 3.13 --with pymupdf4llm --with pywebview --with "mcp>=2,<3" --with pyinstaller
           pyinstaller --noconfirm --onefile --windowed --name pdf2md --icon assets/icon.ico
           --collect-all pymupdf4llm --collect-all pymupdf --collect-all webview --collect-submodules onnxruntime
+          --copy-metadata mcp --hidden-import ki_anbindung --hidden-import mcp_server
           pdf2md_gui.py
 
       - name: Probe mit dem fertigen Programm (Fenster aufbauen, PDF umwandeln)
@@ -34,13 +37,63 @@ jobs:
           if ($p.ExitCode -ne 0) { throw "Programm endete mit Code $($p.ExitCode)" }
           if (-not (Select-String -Path probe.md -Pattern "Exe Probe" -Quiet)) { throw "probe.md enthält den Text nicht" }
 
+      - name: Probe als KI-Schnittstelle (die Exe wird wie von einer KI-App gestartet)
+        run: uv run --python 3.13 --with pymupdf --with "mcp>=2,<3" test_mcp.py dist\pdf2md.exe --mcp
+
       - uses: actions/upload-artifact@v4
         with:
           name: pdf2md-windows
           path: dist/pdf2md.exe
 
-      - name: An die Veröffentlichung auf GitHub hängen (nur bei Versions-Tag)
-        if: startsWith(github.ref, 'refs/tags/v')
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Tests
+        run: |
+          uv run --python 3.13 test_gui.py --ohne-fenster
+          uv run --python 3.13 test_ki_anbindung.py
+
+      - name: App bauen
+        run: >
+          uv run --python 3.13 --with pymupdf4llm --with pywebview --with "mcp>=2,<3" --with pyinstaller
+          pyinstaller --noconfirm --windowed --name "PDF zu Markdown" --icon assets/icon.icns
+          --osx-bundle-identifier ch.buserdigital.pdf2md
+          --collect-all pymupdf4llm --collect-all pymupdf --collect-all webview --collect-submodules onnxruntime
+          --copy-metadata mcp --hidden-import ki_anbindung --hidden-import mcp_server
+          pdf2md_gui.py
+
+      - name: Probe mit der fertigen App (PDF umwandeln)
+        run: |
+          uv run --python 3.13 --with pymupdf python -c "import pymupdf; d=pymupdf.open(); d.new_page().insert_text((72,80),'App Probe',fontsize=20); d.save('probe.pdf')"
+          "dist/PDF zu Markdown.app/Contents/MacOS/PDF zu Markdown" --selbsttest probe.pdf
+          grep -q "App Probe" probe.md
+
+      - name: Probe als KI-Schnittstelle (die App wird wie von einer KI-App gestartet)
+        run: uv run --python 3.13 --with pymupdf --with "mcp>=2,<3" test_mcp.py "dist/PDF zu Markdown.app/Contents/MacOS/PDF zu Markdown" --mcp
+
+      - name: Zip packen
+        run: ditto -c -k --sequesterRsrc --keepParent "dist/PDF zu Markdown.app" PDF-zu-Markdown-Mac.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pdf2md-mac
+          path: PDF-zu-Markdown-Mac.zip
+
+  veroeffentlichen:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, mac]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artefakte
+          merge-multiple: true
+      - name: An die Veröffentlichung auf GitHub hängen
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/pdf2md.exe
+          files: |
+            artefakte/pdf2md.exe
+            artefakte/PDF-zu-Markdown-Mac.zip

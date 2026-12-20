@@ -2,15 +2,18 @@
 # requires-python = ">=3.11,<3.15"   # für 3.15 fehlt noch onnxruntime
 # dependencies = ["pymupdf4llm>=2.2,<3", "mcp>=2,<3"]
 # ///
-"""Start: uv run test_mcp.py  (spricht den Server so an wie eine KI-App)"""
-import asyncio, tempfile
+"""Start: uv run test_mcp.py  (spricht den Server so an wie eine KI-App). Mit Argumenten: eigener Startbefehl."""
+import asyncio, sys, tempfile
 from pathlib import Path
 import pymupdf
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
 async def main():
-    server = StdioServerParameters(command="uv", args=["run", "--quiet", str(Path(__file__).with_name("mcp_server.py"))])
+    if len(sys.argv) > 1:  # eigener Startbefehl, z. B. die fertige App: test_mcp.py "<App>" --mcp
+        server = StdioServerParameters(command=sys.argv[1], args=sys.argv[2:])
+    else:
+        server = StdioServerParameters(command="uv", args=["run", "--quiet", str(Path(__file__).with_name("mcp_server.py"))])
     with tempfile.TemporaryDirectory() as tmp:
         d = Path(tmp)
         doc = pymupdf.open(); doc.new_page().insert_text((72, 80), "Geheimer Inhalt", fontsize=20)
