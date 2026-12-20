@@ -2,7 +2,11 @@
 
 Macht aus PDFs Markdown-Dateien. Läuft komplett auf deinem Rechner: keine KI-Dienste, keine Tokens, kein Upload deiner Dateien.
 
+**Version 2: nicht nur PDFs.** Auch Word (`.docx`), PowerPoint (`.pptx`), Excel (`.xlsx`, `.xls`), Bilder (`.png`, `.jpg`, `.tif` und mehr, mit Texterkennung), Webseiten (`.html`), `.csv`, `.json`, `.xml`, EPub und ZIP. PDFs und Bilder laufen über die eigene Engine mit Tesseract, die übrigen Formate über [MarkItDown](https://github.com/microsoft/markitdown) von Microsoft (MIT-Lizenz), ohne dessen Cloud-Dienste. Der KI-Server heisst jetzt `datei_zu_markdown`.
+
 ## Installation (macOS)
+
+Die einfache Installation mit Anleitung gibt es auf [buser-digital.ch/pdf-zu-markdown](https://buser-digital.ch/pdf-zu-markdown/). Für Entwickler von Hand:
 
 ```bash
 brew install uv tesseract      # tesseract nur für eingescannte PDFs
@@ -11,7 +15,7 @@ cd pdf2md
 ./install.sh
 ```
 
-Danach liegt auf dem Schreibtisch die App **PDF zu Markdown**. PDFs darauf ziehen, die `.md`-Datei erscheint direkt neben dem PDF. Verschiebst du den Ordner, lösche die App und starte `install.sh` nochmals.
+Danach liegt auf dem Schreibtisch die App **PDF zu Markdown**. Doppelklick öffnet das Fenster, Dateien darauf ziehen wandelt sie um. Verschiebst du den Ordner, starte `install.sh` nochmals.
 
 Beim ersten Mal lädt das Tool die Bibliothek und die Sprachdaten aus dem Internet, danach läuft es offline.
 
@@ -64,10 +68,22 @@ uv run pdf2md.py --zusammen buch a.pdf b.pdf   # alle PDFs in eine einzige buch.
 
 Ohne `--force` wird nichts überschrieben, stattdessen entsteht `datei 2.md`.
 
+## Ton (optional)
+
+Aufnahmen (`.mp3`, `.wav`, `.m4a`, `.aac`, `.flac`, `.ogg`, `.opus`, `.aiff`) werden lokal in Text umgewandelt, mit [whisper.cpp](https://github.com/ggml-org/whisper.cpp). Nichts verlässt deinen Rechner. Dafür brauchst du einmalig:
+
+```bash
+brew install whisper-cpp ffmpeg
+mkdir -p ~/.local/share/pdf2md/whisper
+curl -L -o ~/.local/share/pdf2md/whisper/ggml-small.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.bin
+```
+
+`small` ist rund 470 MB gross und für Deutsch ordentlich. Genauer, aber langsamer sind `medium` und `large-v3-turbo` (bis 1,6 GB): Datei mit dem Namen `ggml-medium.bin` bzw. `ggml-large-v3-turbo.bin` in denselben Ordner legen, das grösste Modell wird genommen. Die Sprache wird erkannt. Fehlt etwas, sagt das Programm, was.
+
 ## Grenzen
 
 - Mehrspaltige Layouts, komplexe Tabellen und Formulare können durcheinandergeraten.
-- Bilder und Diagramme werden nicht beschrieben.
+- Bilder und Diagramme werden nicht beschrieben, nur Text darin wird erkannt.
 - Texterkennung bei Scans ist nicht fehlerfrei. Wichtige Zahlen am Original prüfen.
 
 ## Lizenz

@@ -3,7 +3,7 @@ name: Windows-Programm bauen
 on:
   workflow_dispatch:
   push:
-    branches: ["gui"]
+    branches: ["gui", "v2"]
     tags: ["v*"]
 
 permissions:
@@ -23,10 +23,10 @@ jobs:
 
       - name: Programm bauen
         run: >
-          uv run --python 3.13 --with pymupdf4llm --with pywebview --with "mcp>=2,<3" --with pyinstaller
+          uv run --python 3.13 --with pymupdf4llm --with pywebview --with "mcp>=2,<3" --with "markitdown[docx,pptx,xlsx,xls]>=0.1,<1" --with pyinstaller
           pyinstaller --noconfirm --onefile --windowed --name pdf2md --icon assets/icon.ico
-          --collect-all pymupdf4llm --collect-all pymupdf --collect-all webview --collect-submodules onnxruntime
-          --copy-metadata mcp --hidden-import ki_anbindung --hidden-import mcp_server
+          --collect-all pymupdf4llm --collect-all pymupdf --collect-all webview --collect-all markitdown --collect-all magika --collect-submodules onnxruntime
+          --copy-metadata mcp --copy-metadata markitdown --hidden-import ki_anbindung --hidden-import mcp_server --hidden-import formate
           pdf2md_gui.py
 
       - name: Probe mit dem fertigen Programm (Fenster aufbauen, PDF umwandeln)
@@ -58,11 +58,11 @@ jobs:
 
       - name: App bauen
         run: >
-          uv run --python 3.13 --with pymupdf4llm --with pywebview --with "mcp>=2,<3" --with pyinstaller
+          uv run --python 3.13 --with pymupdf4llm --with pywebview --with "mcp>=2,<3" --with "markitdown[docx,pptx,xlsx,xls]>=0.1,<1" --with pyinstaller
           pyinstaller --noconfirm --windowed --name "PDF zu Markdown" --icon assets/icon.icns
           --osx-bundle-identifier ch.buserdigital.pdf2md
-          --collect-all pymupdf4llm --collect-all pymupdf --collect-all webview --collect-submodules onnxruntime
-          --copy-metadata mcp --hidden-import ki_anbindung --hidden-import mcp_server
+          --collect-all pymupdf4llm --collect-all pymupdf --collect-all webview --collect-all markitdown --collect-all magika --collect-submodules onnxruntime
+          --copy-metadata mcp --copy-metadata markitdown --hidden-import ki_anbindung --hidden-import mcp_server --hidden-import formate
           pdf2md_gui.py
 
       - name: Probe mit der fertigen App (PDF umwandeln)

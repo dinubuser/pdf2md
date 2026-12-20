@@ -19,12 +19,11 @@ else
 fi
 
 APP="$HOME/Desktop/PDF zu Markdown.app"
-[ -e "$APP" ] && { echo "$APP gibt es schon. Bitte zuerst löschen."; exit 1; }
+[ -e "$APP" ] && mv "$APP" "$HOME/.Trash/PDF zu Markdown (alt $(date +%H%M%S)).app"
 SRC="$(mktemp -d)/droplet.applescript"
 cat > "$SRC" <<APPLESCRIPT
 on run
-	set auswahl to choose file of type {"com.adobe.pdf"} with multiple selections allowed
-	open auswahl
+	do shell script "PATH=" & quoted form of "${BIN}/usr/bin:/bin" & " " & quoted form of "$UV" & " run --quiet " & quoted form of "$REPO/pdf2md_gui.py" & " >/dev/null 2>&1 &"
 end run
 
 on open dateien
@@ -34,12 +33,13 @@ on open dateien
 	end repeat
 	try
 		do shell script cmd & " 2>&1"
-		display notification "Markdown liegt neben dem PDF." with title "PDF zu Markdown"
+		display notification "Markdown liegt neben der Datei." with title "PDF zu Markdown"
 	on error meldung
 		display dialog meldung with title "PDF zu Markdown" buttons {"OK"} default button 1
 	end try
 end open
 APPLESCRIPT
 osacompile -o "$APP" "$SRC"
+"$UV" run --quiet pdf2md_gui.py --help >/dev/null 2>&1 || true
 "$UV" run --quiet pdf2md.py --help >/dev/null   # lädt die Bibliothek einmalig herunter
 echo "Fertig: $APP"

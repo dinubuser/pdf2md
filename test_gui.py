@@ -19,15 +19,16 @@ with tempfile.TemporaryDirectory() as tmp:
     for name in ["z.pdf", "A.PDF", "b ordner/x.pdf", "a ordner/tief/y.pdf", ".versteckt/h.pdf"]:
         doc.save(d / name)
     (d / "notiz.txt").write_text("keine PDF")
+    (d / "brief.docx").write_text("x"); (d / "~$brief.docx").write_text("x")  # Sperrdatei darf nie erscheinen
 
     # liste: Ordner und PDFs getrennt, sortiert, ohne Versteckte
     ordner, pdfs = g.liste(d)
     assert [o.name for o in ordner] == ["a ordner", "b ordner"], ordner
-    assert [p.name for p in pdfs] == ["A.PDF", "z.pdf"], pdfs
+    assert [p.name for p in pdfs] == ["A.PDF", "brief.docx", "z.pdf"], pdfs
     assert g.liste(d / "gibt es nicht") == ([], [])
 
     # pdfs_unter: auch Unterordner, ohne Versteckte
-    assert sorted(p.name for p in g.pdfs_unter(d)) == ["A.PDF", "x.pdf", "y.pdf", "z.pdf"]
+    assert sorted(p.name for p in g.pdfs_unter(d)) == ["A.PDF", "brief.docx", "x.pdf", "y.pdf", "z.pdf"]
 
     # wurzeln: mindestens der persönliche Ordner
     assert any(p == Path.home() for _, p in g.wurzeln())
